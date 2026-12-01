@@ -12,7 +12,9 @@ COPY investimenti-immobiliari-in-corso /usr/share/nginx/html/investimenti-immobi
 COPY investimenti-immobiliari-conclusi /usr/share/nginx/html/investimenti-immobiliari-conclusi
 COPY contatti /usr/share/nginx/html/contatti
 COPY blog /usr/share/nginx/html/blog
+COPY v1 /usr/share/nginx/html/v1
 COPY v2 /usr/share/nginx/html/v2
+COPY v3 /usr/share/nginx/html/v3
 
 EXPOSE 8080
 CMD ["nginx", "-g", "daemon off;"]

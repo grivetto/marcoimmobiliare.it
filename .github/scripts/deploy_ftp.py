@@ -148,7 +148,12 @@ def main() -> int:
 
         ftp.quit()
 
-    for url in ("https://www.marcoimmobiliare.it/", "https://www.marcoimmobiliare.it/v2/"):
+    for url in (
+        "https://www.marcoimmobiliare.it/",
+        "https://www.marcoimmobiliare.it/v1/",
+        "https://www.marcoimmobiliare.it/v2/",
+        "https://www.marcoimmobiliare.it/v3/",
+    ):
         req = urllib.request.Request(url, headers={"User-Agent": "marcoimmobiliare-ci/1.0"})
         with urllib.request.urlopen(req, timeout=20) as resp:
             print(f"Post-deploy check: HTTP {resp.status} -> {url}")
