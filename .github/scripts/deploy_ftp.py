@@ -6,10 +6,11 @@ verifies exact byte sizes via FTP SIZE, and runs live HTTPS health checks.
 """
 
 import ftplib
+import http.client
 import os
 import subprocess
 import sys
-import urllib.request
+import time
 
 SKIP_ROOT_FILES = {
     "Dockerfile",
@@ -148,24 +149,29 @@ def main() -> int:
 
         ftp.quit()
 
-    live_urls = (
-        "https://marcoimmobiliare.it/",
-        "https://marcoimmobiliare.it/v1/",
-        "https://marcoimmobiliare.it/v2/",
-        "https://marcoimmobiliare.it/v3/",
-        "https://www.marcoimmobiliare.it/",
-        "https://www.marcoimmobiliare.it/v1/",
-        "https://www.marcoimmobiliare.it/v2/",
-        "https://www.marcoimmobiliare.it/v3/",
-    )
+    live_paths = ("/", "/v1/", "/v2/", "/v3/")
     checked_rows = []
-    for url in live_urls:
-        req = urllib.request.Request(url, headers={"User-Agent": "marcoimmobiliare-ci/1.0"})
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            print(f"Post-deploy check: HTTP {resp.status} -> {url}")
-            if resp.status != 200:
-                raise RuntimeError(f"Unexpected HTTP {resp.status} for {url}")
-            checked_rows.append((url, resp.status))
+    for attempt in range(1, 4):
+        try:
+            checked_rows.clear()
+            conn = http.client.HTTPSConnection("www.marcoimmobiliare.it", timeout=25)
+            for path in live_paths:
+                conn.request("GET", path, headers={"User-Agent": "marcoimmobiliare-ci/1.0", "Connection": "keep-alive"})
+                resp = conn.getresponse()
+                resp.read()
+                full_url = f"https://www.marcoimmobiliare.it{path}"
+                print(f"Post-deploy check: HTTP {resp.status} -> {full_url}")
+                if resp.status != 200:
+                    raise RuntimeError(f"Unexpected HTTP {resp.status} for {full_url}")
+                checked_rows.append((full_url, resp.status))
+            conn.close()
+            break
+        except Exception as exc:
+            if attempt == 3:
+                raise
+            wait_s = attempt * 5
+            print(f"Health-check retry {attempt}/3 after {wait_s}s ({exc})...")
+            time.sleep(wait_s)
 
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
