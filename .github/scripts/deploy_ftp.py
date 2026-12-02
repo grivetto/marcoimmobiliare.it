@@ -148,17 +148,36 @@ def main() -> int:
 
         ftp.quit()
 
-    for url in (
+    live_urls = (
+        "https://marcoimmobiliare.it/",
+        "https://marcoimmobiliare.it/v1/",
+        "https://marcoimmobiliare.it/v2/",
+        "https://marcoimmobiliare.it/v3/",
         "https://www.marcoimmobiliare.it/",
         "https://www.marcoimmobiliare.it/v1/",
         "https://www.marcoimmobiliare.it/v2/",
         "https://www.marcoimmobiliare.it/v3/",
-    ):
+    )
+    checked_rows = []
+    for url in live_urls:
         req = urllib.request.Request(url, headers={"User-Agent": "marcoimmobiliare-ci/1.0"})
         with urllib.request.urlopen(req, timeout=20) as resp:
             print(f"Post-deploy check: HTTP {resp.status} -> {url}")
             if resp.status != 200:
                 raise RuntimeError(f"Unexpected HTTP {resp.status} for {url}")
+            checked_rows.append((url, resp.status))
+
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        mode_label = "FULL_SYNC" if (full_sync or not commit_exists(before_sha)) else "INCREMENTAL"
+        with open(summary_path, "a", encoding="utf-8") as sf:
+            sf.write("## Pubblicazione `marcoimmobiliare.it` completata\n\n")
+            sf.write(f"- **Modalità**: `{mode_label}`\n")
+            sf.write(f"- **Commit**: `{current_sha[:8]}`\n")
+            sf.write(f"- **File caricati via FTP**: `{len(targets)}`\n\n")
+            sf.write("| Edizione / URL | Stato HTTP |\n|---|---|\n")
+            for u, code in checked_rows:
+                sf.write(f"| {u} | `HTTP {code}` |\n")
 
     return 0
 
